@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Send Files</title>
+  <style>
+    :root {
+      --bg: #07101f; --card: rgba(16, 28, 52, 0.78); --surf: rgba(255,255,255,0.05);
+      --border: rgba(148,197,255,0.18); --text: #eef6ff; --muted: #98b0cf;
+      --a1: #06b6d4; --a2: #3b82f6; --a3: #8b5cf6; --mint: #2dd4bf; --ok: #34d399; --warn: #fbbf24; --err: #fb7185;
+    }
+    [data-theme="light"] {
+      --bg: #eef5fc; --card: rgba(255,255,255,0.86); --surf: rgba(15,23,42,0.04);
+      --border: rgba(37,99,235,0.16); --text: #0f1f3a; --muted: #4b6285; --mint: #0f766e; --ok: #059669;
+    }
+    * { box-sizing: border-box; }
+    .hidden { display: none !important; }
+    body {
+      margin: 0; min-height: 100vh; display: flex; flex-direction: column; align-items: center;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      background: radial-gradient(900px 600px at 15% -10%, rgba(6,182,212,.18), transparent 60%),
+                  radial-gradient(800px 550px at 90% 10%, rgba(139,92,246,.18), transparent 55%), var(--bg);
+      color: var(--text); padding: 16px; overflow-x: hidden;
+    }
+    #aura {
+      position: fixed; width: 320px; height: 320px; border-radius: 50%; pointer-events: none; z-index: 0;
+      background: radial-gradient(circle, rgba(56,189,248,.16), rgba(139,92,246,.07) 45%, transparent 72%);
+      transform: translate3d(-999px,-999px,0) translate(-50%,-50%);
+    }
+    #confetti { position: fixed; inset: 0; pointer-events: none; z-index: 90; width: 100%; height: 100%; }
+    .top {
+      position: relative; z-index: 5; width: 100%; max-width: 580px;
+      display: flex; justify-content: flex-end; gap: 8px; margin-bottom: 12px;
+    }
+    .pill-btn {
+      border: 1px solid var(--border); background: var(--card); color: var(--text);
+      padding: 6px 12px; border-radius: 999px; font-size: 0.78rem; font-weight: 600; cursor: pointer;
+    }
+    .card {
+      position: relative; z-index: 5; width: 100%; max-width: 580px; padding: 28px 24px 22px;
+      background: var(--card); backdrop-filter: blur(20px); border: 1px solid var(--border);
+      border-radius: 26px; box-shadow: 0 24px 70px rgba(0,0,0,.4); text-align: center;
+    }
+    /* Liquid Eye */
+    .eye-wrap { position: relative; width: 122px; height: 122px; margin: 0 auto 14px; display: grid; place-items: center; }
+    .ring { position: absolute; inset: -4px; width: calc(100% + 8px); height: calc(100% + 8px); transform: rotate(-90deg); pointer-events: none; }
+    .ring circle { fill: none; stroke-width: 4.5; stroke-linecap: round; }
+    .ring .track { stroke: rgba(148,197,255,.15); }
+    .ring .prog { stroke: #2dd4bf; transition: stroke-dashoffset .2s; }
+    .halo {
+      width: 100%; height: 100%; padding: 5px; display: grid; place-items: center;
+      border-radius: 47% 53% 50% 50% / 52% 45% 55% 48%;
+      background: conic-gradient(var(--a1), var(--a2), var(--a3), var(--mint), var(--a1));
+      animation: morph 7s ease-in-out infinite alternate, hue 14s linear infinite;
+    }
+    @keyframes morph { to { border-radius: 54% 46% 45% 55% / 47% 56% 44% 53%; } }
+    @keyframes hue { to { filter: hue-rotate(360deg); } }
+    .eye-wrap[data-mood="done"] .halo { background: conic-gradient(#34d399, #fbbf24, #38bdf8, #34d399); }
+    .eye-wrap[data-mood="expired"] .halo, .eye-wrap[data-mood="offline"] .halo { background: linear-gradient(135deg,#64748b,#fb7185); }
+    .sclera {
+      position: relative; width: 100%; height: 100%; border-radius: 50%; overflow: hidden; display: grid; place-items: center;
+      background: radial-gradient(circle at 32% 28%, #fff, #dbeafe 60%, #93c5fd); transition: transform .13s;
+    }
+    .eye-wrap.blink .sclera { transform: scaleY(.08); }
+    .iris {
+      width: 56%; height: 56%; border-radius: 50%; display: grid; place-items: center;
+      background: radial-gradient(circle at 35% 30%, #67e8f9, #0ea5e9 40%, #4f46e5 80%, #1e1b4b);
+      will-change: transform;
+    }
+    .pupil { width: 48%; height: 48%; border-radius: 50%; background: #020617; position: relative; }
+    .pupil::after { content: ""; position: absolute; top: 14%; left: 16%; width: 32%; height: 32%; border-radius: 50%; background: #fff; }
+    .emoji-win {
+      position: absolute; inset: 0; display: grid; place-items: center; font-size: 4rem; border-radius: 50%;
+      background: radial-gradient(circle at 30% 25%, #fef08a, #facc15 65%, #f59e0b);
+      opacity: 0; transform: scale(.4); transition: .45s cubic-bezier(.34,1.56,.64,1);
+    }
+    .eye-wrap[data-mood="done"] .emoji-win { opacity: 1; transform: scale(1); animation: bounce 1.8s infinite .5s; }
+    @keyframes bounce { 0%,100% { transform: translateY(0); } 50% { transform: translateY(-7px) scale(1.05); } }
+    .lid {
+      position: absolute; inset: 0; display: grid; place-items: center; font-size: 2rem; border-radius: 50%;
+      background: #0f172a; opacity: 0; transition: .3s;
+    }
+    .eye-wrap[data-mood="expired"] .lid { opacity: .92; }
+
+    h1 { margin: 0 0 6px; font-size: 1.8rem; font-weight: 800; }
+    .sub { margin: 0 0 20px; color: var(--muted); font-size: 0.94rem; }
+    .drop {
+      border: 2px dashed var(--border); border-radius: 18px; padding: 30px 16px;
+      background: var(--surf); cursor: pointer; transition: .2s;
+    }
+    .drop:hover, .drop.over { border-color: var(--a1); background: rgba(6,182,212,.08); }
+    .row2 { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px; text-align: left; }
+    label { display: block; font-size: 0.76rem; color: var(--muted); margin: 0 0 4px 2px; font-weight: 600; }
+    input[type="text"] {
+      width: 100%; padding: 11px 12px; border-radius: 11px; border: 1px solid var(--border);
+      background: var(--surf); color: var(--text); font-size: 0.92rem; outline: none;
+    }
+    .list { list-style: none; padding: 0; margin: 14px 0 0; display: flex; flex-direction: column; gap: 8px; max-height: 240px; overflow-y: auto; text-align: left; }
+    .item { padding: 9px 12px; border-radius: 11px; background: var(--surf); border: 1px solid var(--border); }
+    .item-top { display: flex; justify-content: space-between; gap: 8px; font-size: 0.86rem; font-weight: 600; }
+    .item-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+    .item-sub { font-size: 0.74rem; color: var(--muted); margin-top: 3px; }
+    .track-bar { height: 6px; border-radius: 99px; background: rgba(148,197,255,.15); overflow: hidden; margin-top: 7px; }
+    .fill { height: 100%; width: 0%; background: linear-gradient(90deg, var(--a1), var(--a2), var(--ok)); transition: width .15s; }
+    .btn {
+      width: 100%; margin-top: 16px; padding: 13px; border: none; border-radius: 13px;
+      background: linear-gradient(135deg, var(--a1), var(--a2), var(--a3));
+      color: #fff; font-size: 0.98rem; font-weight: 700; cursor: pointer;
+    }
+    .btn:disabled { opacity: .5; cursor: not-allowed; }
+    .btn-sm { width: auto; margin: 0; padding: 6px 11px; font-size: 0.76rem; }
+    .btn-x { background: rgba(244,63,94,.2); color: var(--err); border: none; border-radius: 7px; padding: 3px 8px; cursor: pointer; font-size: 0.74rem; }
+    .lock { margin-top: 12px; padding: 9px 12px; border-radius: 10px; font-size: 0.78rem; color: var(--warn); background: rgba(245,158,11,.14); }
+    .tx-box {
+      margin: 12px auto; padding: 12px; border-radius: 12px; border: 1px dashed var(--mint);
+      font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 1.25rem; font-weight: 800; color: var(--mint);
+      background: var(--surf); word-break: break-all;
+    }
+    .err { color: var(--err); font-size: 0.84rem; margin-top: 10px; }
+    @media (max-width: 520px) { .row2 { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div id="aura"></div>
+  <canvas id="confetti"></canvas>
+
+  <div class="top">
+    <button id="snd" class="pill-btn" type="button">💧 Sound On</button>
+    <button id="thm" class="pill-btn" type="button">☀️ Light</button>
+  </div>
+
+  <div class="card">
+    <div id="eye" class="eye-wrap" data-mood="idle">
+      <svg class="ring" viewBox="0 0 130 130">
+        <circle class="track" cx="65" cy="65" r="59"/>
+        <circle id="ring-prog" class="prog" cx="65" cy="65" r="59"/>
+      </svg>
+      <div class="halo"><div class="sclera">
+        <div id="iris" class="iris"><div class="pupil"></div></div>
+        <div class="emoji-win">😊</div>
+        <div class="lid">🔒</div>
+      </div></div>
+    </div>
+
+    <h1 id="title">Checking Link...</h1>
+    <p id="sub" class="sub">Connecting to receiver's laptop.</p>
+
+    <div id="form-area" class="hidden">
+      <div id="drop" class="drop">
+        <input id="fi" type="file" multiple class="hidden">
+        <div style="font-weight:700; font-size:1.05rem;">Drop files here or click to choose</div>
+        <div style="font-size:0.8rem; color:var(--muted); margin-top:5px;">Any file type · Multiple files · No app size cap</div>
+      </div>
+      <div class="row2">
+        <div>
+          <label for="sname">Your name (optional)</label>
+          <input id="sname" type="text" maxlength="60" placeholder="e.g. Rahul">
+        </div>
+        <div>
+          <label for="snote">Note (optional)</label>
+          <input id="snote" type="text" maxlength="200" placeholder="e.g. Video files">
+        </div>
+      </div>
+      <ul id="list" class="list hidden"></ul>
+      <div id="ov" class="hidden" style="margin-top:14px; text-align:left;">
+        <div style="display:flex; justify-content:space-between; font-size:0.82rem; font-weight:600;">
+          <span id="ov-txt">Uploading...</span><span id="ov-pct">0%</span>
+        </div>
+        <div class="track-bar" style="height:9px;"><div id="ov-fill" class="fill"></div></div>
+        <div id="ov-speed" style="font-size:0.75rem; color:var(--muted); margin-top:5px;"></div>
+      </div>
+      <div id="lock" class="lock hidden">🔒 Keep this tab open until every file is safely saved on the receiver's computer.</div>
+      <div id="err" class="err hidden"></div>
+      <button id="go" class="btn" disabled>Send Files Now</button>
+    </div>
+
+    <div id="done-area" class="hidden">
+      <div style="font-size:1.25rem; font-weight:800; color:var(--ok);">All Files Received! 🎉</div>
+      <p class="sub" style="margin:6px 0 8px;">Share this Transaction ID if needed — the link is now closed.</p>
+      <div id="tx-id" class="tx-box"></div>
+      <button id="copy-tx" class="btn btn-sm" type="button">📋 Copy Transaction ID</button>
+      <ul id="done-list" class="list"></ul>
+    </div>
+  </div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    const token = (location.pathname.match(/^\/u\/([a-f0-9]{12,64})$/) || [])[1] || "";
+    const sessKey = token ? "efp_s_" + token : "";
+    let sessionId = "";
+    try {
+      sessionId = (sessKey && sessionStorage.getItem(sessKey)) || "";
+      if (!sessionId) { sessionId = (crypto.randomUUID && crypto.randomUUID()) || String(Date.now()) + Math.random().toString(16).slice(2); if (sessKey) sessionStorage.setItem(sessKey, sessionId); }
+    } catch { sessionId = String(Date.now()) + Math.random().toString(16).slice(2); }
+
+    // Original copyright-free Web Audio water-drop synth
+    let soundOn = true, actx = null;
+    function dropSound(pitch = 1, vol = 0.13) {
+      if (!soundOn) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) try { actx = new AC(); } catch { return; }
+      if (actx.state === "suspended") actx.resume().catch(() => {});
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(340 * pitch, t); o.frequency.exponentialRampToValueAtTime(920 * pitch, t + 0.085);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(vol, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.22);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.24);
+    }
+    $("snd").onclick = () => { soundOn = !soundOn; $("snd").textContent = soundOn ? "💧 Sound On" : "🔇 Muted"; if (soundOn) dropSound(1.2); };
+    $("thm").onclick = () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      $("thm").textContent = next === "dark" ? "☀️ Light" : "🌙 Dark";
+      dropSound(1.3, 0.07);
+    };
+
+    // Liquid Eye + Smooth Mouse Aura
+    const eye = $("eye"), iris = $("iris"), aura = $("aura"), ring = $("ring-prog");
+    const CIRC = 2 * Math.PI * 59;
+    ring.style.strokeDasharray = CIRC; ring.style.strokeDashoffset = CIRC;
+    let tx = 0, ty = 0, cx = 0, cy = 0, ax = -400, ay = -400, cax = -400, cay = -400;
+    window.addEventListener("pointermove", (e) => {
+      ax = e.clientX; ay = e.clientY;
+      const r = eye.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy) || 1, sc = Math.min(1, d / 230);
+      tx = (dx / d) * 14 * sc; ty = (dy / d) * 14 * sc;
+    }, { passive: true });
+    (function loop() {
+      cx += (tx - cx) * 0.14; cy += (ty - cy) * 0.14;
+      iris.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0)`;
+      cax += (ax - cax) * 0.12; cay += (ay - cay) * 0.12;
+      aura.style.transform = `translate3d(${cax.toFixed(1)}px,${cay.toFixed(1)}px,0) translate(-50%,-50%)`;
+      requestAnimationFrame(loop);
+    })();
+    setInterval(() => {
+      if (["idle","uploading"].includes(eye.dataset.mood)) { eye.classList.add("blink"); setTimeout(() => eye.classList.remove("blink"), 160); }
+    }, 4500);
+
+    function confetti() {
+      const c = $("confetti"), ctx = c.getContext("2d");
+      c.width = innerWidth; c.height = innerHeight;
+      const cols = ["#06b6d4","#3b82f6","#8b5cf6","#34d399","#fbbf24","#fb7185"];
+      const ps = Array.from({ length: 95 }, () => ({
+        x: innerWidth / 2 + (Math.random() - .5) * 140, y: innerHeight * .3,
+        vx: (Math.random() - .5) * 11, vy: -5 - Math.random() * 8,
+        s: 6 + Math.random() * 6, r: Math.random() * 6, vr: (Math.random() - .5) * .2,
+        c: cols[Math.floor(Math.random() * cols.length)], l: 1
+      }));
+      (function draw() {
+        ctx.clearRect(0, 0, c.width, c.height); let alive = 0;
+        for (const p of ps) {
+          p.x += p.vx; p.y += p.vy; p.vy += .26; p.r += p.vr; p.l -= .009;
+          if (p.l <= 0) continue; alive++;
+          ctx.save(); ctx.globalAlpha = p.l; ctx.translate(p.x, p.y); ctx.rotate(p.r);
+          ctx.fillStyle = p.c; ctx.fillRect(-p.s / 2, -p.s / 3, p.s, p.s * .65); ctx.restore();
+        }
+        if (alive) requestAnimationFrame(draw); else ctx.clearRect(0, 0, c.width, c.height);
+      })();
+    }
+
+    function fmtB(b) {
+      if (!b) return "0 B";
+      const u = ["B","KB","MB","GB","TB"]; let i = 0, v = b;
+      while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+      return v.toFixed(i === 0 ? 0 : 1) + " " + u[i];
+    }
+
+    let chunkSize = 8 * 1024 * 1024, files = [], busy = false, startTs = 0;
+
+    function closeScreen(mood, h, m) {
+      eye.dataset.mood = mood; $("form-area").classList.add("hidden"); $("done-area").classList.add("hidden");
+      $("title").textContent = h; $("sub").textContent = m;
+    }
+
+    function render() {
+      const ul = $("list"); ul.textContent = ""; ul.classList.toggle("hidden", !files.length);
+      files.forEach((it, idx) => {
+        const li = document.createElement("li"); li.className = "item";
+        const top = document.createElement("div"); top.className = "item-top";
+        const nm = document.createElement("span"); nm.className = "item-name"; nm.textContent = it.file.name;
+        const x = document.createElement("button"); x.className = "btn-x"; x.textContent = "Remove"; x.disabled = busy;
+        x.onclick = () => { if (!busy) { files.splice(idx, 1); render(); } };
+        top.append(nm, x);
+        const sub = document.createElement("div"); sub.className = "item-sub"; sub.textContent = `${fmtB(it.file.size)} · ${it.done ? "Saved ✓" : "Ready"}`;
+        const tr = document.createElement("div"); tr.className = "track-bar";
+        const fl = document.createElement("div"); fl.className = "fill"; tr.appendChild(fl);
+        li.append(top, sub, tr); it.ui = { sub, fl, x }; ul.appendChild(li);
+      });
+      $("go").disabled = busy || !files.length;
+      $("go").textContent = files.length > 1 ? `Send ${files.length} Files Now` : "Send File Now";
+    }
+
+    function addFiles(fl) {
+      if (busy || !fl || !fl.length) return;
+      for (const f of fl) files.push({ file: f, done: false, rec: 0, ui: null });
+      dropSound(1.05); render();
+    }
+
+    $("drop").onclick = () => { if (!busy) { dropSound(1.25, .07); $("fi").click(); } };
+    $("fi").onchange = () => { addFiles($("fi").files); $("fi").value = ""; };
+    $("drop").ondragover = (e) => { e.preventDefault(); $("drop").classList.add("over"); };
+    $("drop").ondragleave = () => $("drop").classList.remove("over");
+    $("drop").ondrop = (e) => { e.preventDefault(); $("drop").classList.remove("over"); addFiles(e.dataTransfer.files); };
+
+    function setOverall(extra) {
+      const tot = files.reduce((s, x) => s + x.file.size, 0);
+      const got = files.reduce((s, x) => s + (x.done ? x.file.size : x.rec), 0) + extra;
+      const pct = tot === 0 ? 100 : Math.min(100, (got / tot) * 100);
+      $("ov-pct").textContent = pct.toFixed(pct === 100 ? 0 : 1) + "%";
+      $("ov-fill").style.width = pct.toFixed(1) + "%";
+      ring.style.strokeDashoffset = CIRC * (1 - pct / 100);
+      const elapsed = Math.max(0.5, (Date.now() - startTs) / 1000);
+      const spd = got / elapsed;
+      $("ov-speed").textContent = `${fmtB(Math.min(got, tot))} / ${fmtB(tot)} · ${fmtB(spd)}/s`;
+    }
+
+    function putChunk(url, blob, onP) {
+      return new Promise((res, rej) => {
+        const xhr = new XMLHttpRequest();
+        xhr.open("PUT", url, true);
+        xhr.setRequestHeader("X-Upload-Session", sessionId);
+        xhr.setRequestHeader("Content-Type", "application/octet-stream");
+        xhr.upload.onprogress = (e) => { if (e.lengthComputable) onP(e.loaded); };
+        xhr.onload = () => { let d = {}; try { d = JSON.parse(xhr.responseText || "{}"); } catch {} res({ status: xhr.status, data: d }); };
+        xhr.onerror = () => rej(new Error("Connection interrupted."));
+        xhr.send(blob);
+      });
+    }
+
+    $("go").onclick = async () => {
+      if (busy || !files.length) return;
+      busy = true; startTs = Date.now(); eye.dataset.mood = "uploading"; dropSound(1.15);
+      $("err").classList.add("hidden"); $("go").disabled = true; $("ov").classList.remove("hidden"); $("lock").classList.remove("hidden");
+      $("sname").disabled = true; $("snote").disabled = true; $("drop").style.pointerEvents = "none";
+      files.forEach((f) => { if (f.ui) f.ui.x.disabled = true; });
+
+      try {
+        const sr = await fetch(`/api/transfer/${token}/start`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            sessionId, senderName: $("sname").value.trim(), senderNote: $("snote").value.trim(),
+            files: files.map((x) => ({ name: x.file.name, size: x.file.size }))
+          })
+        });
+        const sd = await sr.json().catch(() => ({}));
+        if (!sr.ok) throw new Error(sd.error || "Could not start transfer.");
+
+        for (let i = 0; i < files.length; i++) {
+          const it = files[i], sf = (sd.files || [])[i];
+          if (sf && sf.status === "saved") { it.done = true; it.rec = it.file.size; continue; }
+          let offset = (sf && sf.receivedBytes) || 0, retries = 0;
+          it.rec = offset;
+          $("ov-txt").textContent = `Sending ${i + 1}/${files.length}...`;
+
+          while (true) {
+            const end = Math.min(it.file.size, offset + chunkSize);
+            const blob = it.file.size === 0 ? new Blob([]) : it.file.slice(offset, end);
+            let r;
+            try {
+              r = await putChunk(`/api/transfer/${token}/file/${i}?offset=${offset}`, blob, (loaded) => {
+                const p = it.file.size === 0 ? 100 : Math.min(99.9, ((offset + loaded) / it.file.size) * 100);
+                if (it.ui) { it.ui.fl.style.width = p.toFixed(1) + "%"; it.ui.sub.textContent = `${fmtB(it.file.size)} · ${p.toFixed(1)}%`; }
+                setOverall(loaded);
+              });
+            } catch (e) {
+              if (++retries > 5) throw e;
+              await new Promise((z) => setTimeout(z, 1200 * retries)); continue;
+            }
+            if (r.status === 410) return closeScreen("expired", "Link Expired", r.data.error || "Link closed.");
+            if (r.status === 409 && typeof r.data.expectedOffset === "number") { offset = r.data.expectedOffset; it.rec = offset; continue; }
+            if (r.status >= 200 && r.status < 300) {
+              retries = 0;
+              if (r.data.done) {
+                it.done = true; it.rec = it.file.size;
+                if (it.ui) { it.ui.fl.style.width = "100%"; it.ui.sub.textContent = `${fmtB(it.file.size)} · Saved ✓`; }
+                setOverall(0); dropSound(1.3); break;
+              }
+              offset = r.data.nextOffset; it.rec = offset; setOverall(0); continue;
+            }
+            if ([429,500,502,503,504].includes(r.status) && ++retries <= 5) {
+              await new Promise((z) => setTimeout(z, 1500 * retries)); continue;
+            }
+            throw new Error(r.data.error || "Upload failed.");
+          }
+        }
+
+        $("ov-txt").textContent = "Finishing...";
+        const cr = await fetch(`/api/transfer/${token}/complete`, {
+          method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ sessionId })
+        });
+        const cd = await cr.json().catch(() => ({}));
+        if (!cr.ok) throw new Error(cd.error || "Finish failed.");
+
+        busy = false;
+        eye.dataset.mood = "done"; ring.style.strokeDashoffset = 0;
+        $("form-area").classList.add("hidden"); $("done-area").classList.remove("hidden");
+        $("title").textContent = "Thank You!"; $("sub").textContent = "Delivered safely straight to the computer.";
+        $("tx-id").textContent = cd.receipt.txId;
+        const dl = $("done-list"); dl.textContent = "";
+        for (const f of cd.receipt.files || []) {
+          const li = document.createElement("li"); li.className = "item";
+          li.textContent = `✓ [File #${String(f.fileNo || 0).padStart(4,"0")}] ${f.storedName} (${fmtB(f.size)})`;
+          dl.appendChild(li);
+        }
+        try { if (sessKey) sessionStorage.removeItem(sessKey); } catch {}
+        [1,1.25,1.5,1.88,2].forEach((m, k) => setTimeout(() => dropSound(m * .92, .14), k * 90));
+        confetti();
+      } catch (err) {
+        busy = false; eye.dataset.mood = "idle";
+        $("err").textContent = err.message; $("err").classList.remove("hidden");
+        $("go").disabled = false; $("go").textContent = "Retry Upload";
+        $("sname").disabled = false; $("snote").disabled = false; $("drop").style.pointerEvents = "auto";
+      }
+    };
+
+    $("copy-tx").onclick = () => {
+      const id = $("tx-id").textContent;
+      navigator.clipboard ? navigator.clipboard.writeText(id).then(() => { $("copy-tx").textContent = "Copied!"; setTimeout(() => $("copy-tx").textContent = "📋 Copy Transaction ID", 1500); }) : prompt("Copy ID:", id);
+      dropSound(1.3, .08);
+    };
+
+    window.addEventListener("beforeunload", (e) => { if (busy) { e.preventDefault(); e.returnValue = ""; } });
+
+    (async () => {
+      if (!token) return closeScreen("expired", "Link Needed", "Open the exact upload link shared with you.");
+      try {
+        const res = await fetch(`/api/link/${token}?session=${encodeURIComponent(sessionId)}`, { cache: "no-store" });
+        const d = await res.json();
+        if (d.chunkSize) chunkSize = d.chunkSize;
+        if (!res.ok || d.status === "used" || d.status === "expired") return closeScreen("expired", "Link Expired", "This link has already been used or closed.");
+        if (!d.storageReady) return closeScreen("offline", "Drive Offline", d.storageReason || "Storage drive is disconnected.");
+        if (d.activeOther) return closeScreen("offline", "Link Busy", "Someone is already uploading on this link.");
+        $("title").textContent = "Send Files to Me";
+        $("sub").textContent = "Link stays open until every file finishes saving.";
+        $("form-area").classList.remove("hidden");
+      } catch { closeScreen("offline", "Offline", "Cannot reach host computer right now."); }
+    })();
+  </script>
+</body>
+</html>

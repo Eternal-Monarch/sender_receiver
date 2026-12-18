@@ -1,0 +1,668 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Easy File Portal — Two-Way Admin</title>
+  <style>
+    :root {
+      --bg: #07101f; --card: rgba(16, 28, 52, 0.78); --surf: rgba(255,255,255,0.05);
+      --border: rgba(148,197,255,0.18); --text: #eef6ff; --muted: #98b0cf;
+      --a1: #06b6d4; --a2: #3b82f6; --a3: #8b5cf6; --mint: #2dd4bf; --ok: #34d399; --warn: #fbbf24; --err: #fb7185;
+    }
+    [data-theme="light"] {
+      --bg: #eef5fc; --card: rgba(255,255,255,0.88); --surf: rgba(15,23,42,0.04);
+      --border: rgba(37,99,235,0.16); --text: #0f1f3a; --muted: #4b6285; --mint: #0f766e; --ok: #059669;
+    }
+    * { box-sizing: border-box; }
+    .hidden { display: none !important; }
+    body {
+      margin: 0; min-height: 100vh; padding: 18px 20px 60px;
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Inter, sans-serif;
+      background: radial-gradient(900px 600px at 15% -10%, rgba(6,182,212,.16), transparent 60%),
+                  radial-gradient(800px 550px at 90% 10%, rgba(139,92,246,.16), transparent 55%), var(--bg);
+      color: var(--text); overflow-x: hidden;
+    }
+    #aura {
+      position: fixed; width: 320px; height: 320px; border-radius: 50%; pointer-events: none; z-index: 0;
+      background: radial-gradient(circle, rgba(56,189,248,.14), transparent 72%);
+      transform: translate3d(-999px,-999px,0) translate(-50%,-50%);
+    }
+    .wrap { position: relative; z-index: 5; max-width: 1200px; margin: 0 auto; }
+    .card {
+      background: var(--card); backdrop-filter: blur(18px); border: 1px solid var(--border);
+      border-radius: 18px; padding: 18px 20px; margin-bottom: 16px;
+      box-shadow: 0 18px 50px rgba(0,0,0,.3);
+    }
+    .top { display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; }
+    .brand { display: flex; align-items: center; gap: 12px; }
+    .eye {
+      width: 44px; height: 44px; border-radius: 50%; padding: 3px; flex-shrink: 0;
+      background: conic-gradient(var(--a1), var(--a2), var(--a3), var(--mint), var(--a1));
+      animation: spin 10s linear infinite; display: grid; place-items: center;
+    }
+    @keyframes spin { to { filter: hue-rotate(360deg); } }
+    .sclera { width: 100%; height: 100%; border-radius: 50%; background: #dbeafe; display: grid; place-items: center; overflow: hidden; }
+    .iris { width: 58%; height: 58%; border-radius: 50%; background: radial-gradient(circle at 35% 30%, #67e8f9, #0ea5e9, #312e81); display: grid; place-items: center; }
+    .pupil { width: 46%; height: 46%; border-radius: 50%; background: #020617; }
+    .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+    .grow { flex: 1; min-width: 210px; }
+    h2 { margin: 0 0 12px; font-size: 1.04rem; }
+    .muted { color: var(--muted); font-size: 0.82rem; }
+    input, select {
+      padding: 10px 12px; border-radius: 11px; border: 1px solid var(--border);
+      background: var(--surf); color: var(--text); font-size: 0.9rem; outline: none;
+    }
+    select option { background: #0f172a; color: #eef6ff; }
+    [data-theme="light"] select option { background: #fff; color: #0f1f3a; }
+    input:focus, select:focus { border-color: var(--a1); }
+    button, a.btn {
+      border: 1px solid transparent; border-radius: 10px; padding: 9px 14px; font-size: 0.84rem;
+      font-weight: 700; cursor: pointer; text-decoration: none; display: inline-flex; align-items: center; gap: 5px;
+      background: linear-gradient(135deg, var(--a1), var(--a2)); color: #fff; white-space: nowrap;
+    }
+    button:disabled { opacity: .45; cursor: not-allowed; }
+    .sec, a.sec { background: var(--surf); color: var(--text); border-color: var(--border); }
+    .mint { background: rgba(45,212,191,.18); color: var(--mint); border-color: rgba(45,212,191,.36); }
+    .green { background: linear-gradient(135deg, #10b981, #06b6d4); color: #fff; }
+    .red { background: rgba(244,63,94,.16); color: var(--err); border-color: rgba(244,63,94,.3); }
+    .sm { padding: 6px 10px; font-size: 0.76rem; border-radius: 8px; }
+    .pill { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 0.73rem; font-weight: 700; }
+    .ok { background: rgba(16,185,129,.16); color: var(--ok); }
+    .warn { background: rgba(245,158,11,.18); color: var(--warn); }
+    .err { background: rgba(244,63,94,.16); color: var(--err); }
+    .info { background: rgba(59,130,246,.16); color: #60a5fa; }
+    .mode-tabs { display: flex; gap: 10px; margin-bottom: 16px; flex-wrap: wrap; }
+    .mtab {
+      flex: 1; min-width: 220px; padding: 14px 18px; border-radius: 15px; border: 1.5px solid var(--border);
+      background: var(--card); color: var(--muted); font-size: 0.96rem; font-weight: 800; cursor: pointer;
+      display: flex; align-items: center; justify-content: center; gap: 8px; transition: .18s;
+    }
+    .mtab.active { color: #fff; border-color: var(--a1); background: linear-gradient(135deg, rgba(6,182,212,.28), rgba(59,130,246,.28)); box-shadow: 0 8px 26px rgba(6,182,212,.2); }
+    .mtab.active.send-active { border-color: #10b981; background: linear-gradient(135deg, rgba(16,185,129,.28), rgba(6,182,212,.28)); box-shadow: 0 8px 26px rgba(16,185,129,.2); }
+    [data-theme="light"] .mtab.active { color: #0f1f3a; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }
+    .lcard { padding: 13px; border-radius: 13px; background: var(--surf); border: 1px solid var(--border); display: flex; flex-direction: column; gap: 8px; }
+    .tcard { padding: 14px 16px; border-radius: 14px; background: var(--surf); border: 1px solid var(--border); margin-bottom: 12px; }
+    .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+    .chip { font-size: 0.76rem; padding: 3px 9px; border-radius: 8px; background: var(--card); border: 1px solid var(--border); }
+    .frow {
+      display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap;
+      margin-top: 8px; padding: 8px 10px; border-radius: 10px; background: var(--card); border: 1px solid var(--border);
+    }
+    .tx-code { font-family: ui-monospace, Menlo, Consolas, monospace; font-weight: 800; color: var(--mint); }
+    .links-bar { display: grid; grid-template-columns: 1fr 1.25fr 1.25fr; gap: 10px; margin-top: 12px; }
+    .mini-box { padding: 10px 12px; border-radius: 12px; background: var(--surf); border: 1px solid var(--border); }
+    .mono { font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 0.8rem; word-break: break-all; }
+    .staged-box { margin-top: 12px; border: 1px dashed var(--border); border-radius: 12px; padding: 10px; background: var(--surf); }
+    .modal { position: fixed; inset: 0; background: rgba(2,8,22,.78); display: grid; place-items: center; padding: 16px; z-index: 80; }
+    .mbox { width: 100%; max-width: 900px; max-height: 90vh; display: flex; flex-direction: column; background: #0f172a; border: 1px solid var(--border); border-radius: 16px; padding: 16px; }
+    .mbody { overflow: auto; margin-top: 10px; display: flex; justify-content: center; }
+    .mbody img, .mbody video { max-width: 100%; max-height: 70vh; border-radius: 10px; }
+    .mbody iframe { width: 100%; height: 70vh; border: none; background: #fff; border-radius: 10px; }
+    .mbody pre { width: 100%; max-height: 70vh; overflow: auto; background: #020617; color: #dbeafe; padding: 12px; border-radius: 10px; white-space: pre-wrap; margin: 0; font-size: 0.8rem; }
+    #toast { position: fixed; right: 16px; bottom: 16px; z-index: 99; display: flex; flex-direction: column; gap: 8px; }
+    .tst { padding: 10px 14px; border-radius: 11px; background: #1e293b; color: #fff; border-left: 4px solid var(--ok); font-size: 0.84rem; }
+    .tst.bad { border-left-color: var(--err); }
+    @media (max-width: 760px) { .links-bar { grid-template-columns: 1fr; } }
+  </style>
+</head>
+<body>
+  <div id="aura"></div>
+  <div class="wrap">
+    <!-- Top Header -->
+    <div class="card">
+      <div class="top">
+        <div class="brand">
+          <div class="eye"><div class="sclera"><div id="iris" class="iris"><div class="pupil"></div></div></div></div>
+          <div>
+            <div style="font-size:1.2rem; font-weight:800;">Easy File Portal — Two-Way</div>
+            <div class="muted">Receive from anyone · Send from laptop anywhere</div>
+          </div>
+          <span id="drive-badge" class="pill warn">Checking...</span>
+        </div>
+        <div class="row">
+          <button id="open-drive" class="mint sm" type="button">📂 Open Drive</button>
+          <button id="refresh" class="sec sm" type="button">↻ Refresh</button>
+          <button id="snd" class="sec sm" type="button">💧 Sound On</button>
+          <button id="thm" class="sec sm" type="button">☀️ Light</button>
+        </div>
+      </div>
+
+      <div class="links-bar">
+        <div class="mini-box">
+          <div class="muted">Fixed Admin Link (Bookmark)</div>
+          <div id="adm-url" class="mono" style="font-weight:700; margin-top:4px;">http://127.0.0.1:4000</div>
+        </div>
+        <div class="mini-box">
+          <div class="muted">Public Cloudflare Link (<span id="tun-st">starting...</span>)</div>
+          <div class="row" style="margin-top:4px; gap:6px;">
+            <input id="pub-url" class="grow" style="padding:5px 8px; font-size:0.78rem;" placeholder="Auto-fills or paste https://*.trycloudflare.com">
+            <button id="save-url" class="sec sm" type="button">Save</button>
+          </div>
+        </div>
+        <div class="mini-box">
+          <div class="muted">Receive Folder on Laptop / HDD</div>
+          <div class="row" style="margin-top:4px; gap:6px;">
+            <input id="save-dir" class="grow" style="padding:5px 8px; font-size:0.78rem;" placeholder="E:\Received Files">
+            <button id="save-dir-btn" class="sec sm" type="button">Save</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mode Switch Tabs -->
+    <div class="mode-tabs">
+      <button id="tab-send" class="mtab active send-active" type="button">📤 Send Files (Me → Anywhere)</button>
+      <button id="tab-recv" class="mtab" type="button">📥 Receive Files (Anyone → Me)</button>
+    </div>
+
+    <!-- Shared Search Bar -->
+    <div class="card" style="padding:12px 16px;">
+      <div class="row">
+        <input id="search" class="grow" type="search" placeholder="🔍 Search TXN/SHD ID, name, IP, country, date, file type, or filename...">
+        <button id="clr-search" class="sec sm" type="button">Clear</button>
+      </div>
+    </div>
+
+    <!-- ==================== SEND PANEL (Laptop -> Anywhere) ==================== -->
+    <section id="panel-send">
+      <div class="card">
+        <h2>📤 Send Files Directly from Your Laptop</h2>
+        <div class="muted" style="margin-bottom:12px;">Pick files or folders directly from your PC/external HDD — no copying needed. Recipients download straight from your drive.</div>
+        <div class="row" style="margin-bottom:10px;">
+          <button id="pick-files" class="green" type="button">📄 Pick Files on PC</button>
+          <button id="pick-folder" class="mint" type="button">📁 Pick Folder on PC</button>
+          <input id="manual-path" class="grow" placeholder="Or paste full path (e.g. E:\Movies\clip.mkv)">
+          <button id="add-path" class="sec" type="button">+ Add Path</button>
+        </div>
+
+        <div id="staged-box" class="staged-box hidden">
+          <div class="top" style="margin-bottom:6px;">
+            <strong id="staged-summary">0 files selected</strong>
+            <button id="clear-staged" class="red sm" type="button">Clear</button>
+          </div>
+          <div id="staged-list"></div>
+        </div>
+
+        <div class="row" style="margin-top:12px;">
+          <input id="sh-label" class="grow" maxlength="80" placeholder="Title (e.g. Wedding Video, Project ZIP)">
+          <input id="sh-note" class="grow" maxlength="200" placeholder="Message for recipient (optional)">
+        </div>
+        <div class="row" style="margin-top:10px;">
+          <label class="muted" style="display:flex; align-items:center; gap:6px;">
+            Downloads:
+            <select id="sh-limit">
+              <option value="1" selected>1 download (auto-expire)</option>
+              <option value="2">2 downloads</option>
+              <option value="3">3 downloads</option>
+              <option value="5">5 downloads</option>
+              <option value="10">10 downloads</option>
+              <option value="0">Unlimited (until I close)</option>
+            </select>
+          </label>
+          <label class="muted" style="display:flex; align-items:center; gap:6px;">
+            Expires in:
+            <select id="sh-expiry">
+              <option value="0" selected>Never</option>
+              <option value="1">1 Hour</option>
+              <option value="24">24 Hours</option>
+              <option value="168">7 Days</option>
+            </select>
+          </label>
+          <button id="create-share" class="green" type="button" style="margin-left:auto;">🚀 Create &amp; Copy Share Link</button>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>🔗 Active &amp; Past Shared Links (Sent Out)</h2>
+        <div id="shares-list"></div>
+      </div>
+    </section>
+
+    <!-- ==================== RECEIVE PANEL (Anyone -> Laptop) ==================== -->
+    <section id="panel-recv" class="hidden">
+      <div class="card">
+        <h2>📥 Create One-Time Upload Link (Anyone → You)</h2>
+        <form id="create-form" class="row">
+          <input id="label" class="grow" maxlength="80" placeholder="Optional label (e.g. Client Video, Assignment PDF...)">
+          <button type="submit">+ Create &amp; Copy Link</button>
+        </form>
+      </div>
+
+      <div class="card">
+        <h2>🔗 Upload Links</h2>
+        <div id="links-grid" class="grid"></div>
+      </div>
+
+      <div class="card">
+        <h2>📦 Received Files &amp; Folders</h2>
+        <div id="tx-list"></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- Preview Modal -->
+  <div id="modal" class="modal hidden">
+    <div class="mbox">
+      <div class="top">
+        <strong id="m-title" style="color:#fff; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;">Preview</strong>
+        <div class="row">
+          <button id="m-open" class="mint sm" type="button">📂 Show File</button>
+          <a id="m-dl" class="btn sec sm" href="#">⬇ Download</a>
+          <button id="m-close" class="red sm" type="button">✕ Close</button>
+        </div>
+      </div>
+      <div id="m-body" class="mbody"></div>
+    </div>
+  </div>
+
+  <div id="toast"></div>
+
+  <script>
+    const $ = (id) => document.getElementById(id);
+    let soundOn = true, actx = null, curPreview = null, urlDirty = false, dirDirty = false;
+    let stagedFiles = [];
+
+    function dropSound(pitch = 1.15) {
+      if (!soundOn) return;
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      if (!actx) try { actx = new AC(); } catch { return; }
+      if (actx.state === "suspended") actx.resume().catch(() => {});
+      const t = actx.currentTime, o = actx.createOscillator(), g = actx.createGain();
+      o.type = "sine"; o.frequency.setValueAtTime(340 * pitch, t); o.frequency.exponentialRampToValueAtTime(900 * pitch, t + 0.08);
+      g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.11, t + 0.015); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+      o.connect(g); g.connect(actx.destination); o.start(t); o.stop(t + 0.22);
+    }
+    $("snd").onclick = () => { soundOn = !soundOn; $("snd").textContent = soundOn ? "💧 Sound On" : "🔇 Muted"; if (soundOn) dropSound(1.2); };
+    $("thm").onclick = () => {
+      const next = document.documentElement.getAttribute("data-theme") === "dark" ? "light" : "dark";
+      document.documentElement.setAttribute("data-theme", next);
+      $("thm").textContent = next === "dark" ? "☀️ Light" : "🌙 Dark";
+      dropSound(1.3);
+    };
+
+    const iris = $("iris"), aura = $("aura");
+    let tx = 0, ty = 0, cx = 0, cy = 0, ax = -400, ay = -400, cax = -400, cay = -400;
+    window.addEventListener("pointermove", (e) => {
+      ax = e.clientX; ay = e.clientY;
+      const r = iris.parentElement.getBoundingClientRect();
+      const dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2);
+      const d = Math.hypot(dx, dy) || 1;
+      tx = (dx / d) * 5; ty = (dy / d) * 5;
+    }, { passive: true });
+    (function loop() {
+      cx += (tx - cx) * .15; cy += (ty - cy) * .15;
+      iris.style.transform = `translate3d(${cx.toFixed(1)}px,${cy.toFixed(1)}px,0)`;
+      cax += (ax - cax) * .12; cay += (ay - cay) * .12;
+      aura.style.transform = `translate3d(${cax.toFixed(1)}px,${cay.toFixed(1)}px,0) translate(-50%,-50%)`;
+      requestAnimationFrame(loop);
+    })();
+
+    function toast(msg, bad = false) {
+      const d = document.createElement("div"); d.className = "tst" + (bad ? " bad" : ""); d.textContent = msg;
+      $("toast").appendChild(d); setTimeout(() => d.remove(), 3800);
+    }
+    function fmtB(b) {
+      if (!b) return "0 B";
+      const u = ["B","KB","MB","GB","TB"]; let i = 0, v = b;
+      while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+      return v.toFixed(i === 0 ? 0 : 1) + " " + u[i];
+    }
+    function copy(txt, msg) {
+      navigator.clipboard ? navigator.clipboard.writeText(txt).then(() => { dropSound(1.3); toast(msg); }) : prompt("Copy:", txt);
+    }
+    function getPublicBase() {
+      return ($("pub-url").value.trim() || "http://127.0.0.1:3000").replace(/\/+$/, "");
+    }
+
+    function switchTab(which) {
+      dropSound(1.2);
+      const isSend = which === "send";
+      $("tab-send").classList.toggle("active", isSend);
+      $("tab-send").classList.toggle("send-active", isSend);
+      $("tab-recv").classList.toggle("active", !isSend);
+      $("panel-send").classList.toggle("hidden", !isSend);
+      $("panel-recv").classList.toggle("hidden", isSend);
+    }
+    $("tab-send").onclick = () => switchTab("send");
+    $("tab-recv").onclick = () => switchTab("recv");
+
+    async function api(u, opt = {}) {
+      const headers = { ...(opt.headers || {}) };
+      if (opt.json !== undefined) { headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(opt.json); delete opt.json; }
+      const r = await fetch(u, { ...opt, headers, cache: "no-store" });
+      const d = await r.json().catch(() => ({}));
+      if (!r.ok) throw new Error(d.error || "Request failed");
+      return d;
+    }
+
+    function renderStaged() {
+      const box = $("staged-box"), list = $("staged-list");
+      box.classList.toggle("hidden", !stagedFiles.length);
+      list.textContent = "";
+      const tot = stagedFiles.reduce((s, x) => s + x.size, 0);
+      $("staged-summary").textContent = `${stagedFiles.length} file${stagedFiles.length > 1 ? "s" : ""} staged (${fmtB(tot)})`;
+      stagedFiles.forEach((f, i) => {
+        const row = document.createElement("div"); row.className = "frow";
+        const info = document.createElement("div");
+        const nm = document.createElement("strong"); nm.textContent = f.name;
+        const sub = document.createElement("div"); sub.className = "muted"; sub.textContent = `${fmtB(f.size)} · ${f.fullPath}`;
+        info.append(nm, sub);
+        const rm = document.createElement("button"); rm.className = "red sm"; rm.type = "button"; rm.textContent = "Remove";
+        rm.onclick = () => { stagedFiles.splice(i, 1); renderStaged(); };
+        row.append(info, rm);
+        list.appendChild(row);
+      });
+    }
+
+    function addStaged(items) {
+      const seen = new Set(stagedFiles.map((x) => x.fullPath.toLowerCase()));
+      let added = 0;
+      for (const it of items || []) {
+        const key = String(it.fullPath || "").toLowerCase();
+        if (!key || seen.has(key)) continue;
+        seen.add(key);
+        stagedFiles.push(it);
+        added++;
+      }
+      if (added > 0) { dropSound(1.1); toast(`Added ${added} file(s)!`); renderStaged(); }
+    }
+
+    $("pick-files").onclick = async () => {
+      try {
+        $("pick-files").disabled = true;
+        const d = await api("/api/admin/pick-files", { method: "POST" });
+        addStaged(d.items);
+      } catch (e) { toast(e.message, true); }
+      finally { $("pick-files").disabled = false; }
+    };
+    $("pick-folder").onclick = async () => {
+      try {
+        $("pick-folder").disabled = true;
+        const d = await api("/api/admin/pick-folder", { method: "POST" });
+        addStaged(d.items);
+        if (d.truncated) toast("Folder truncated at 500 files max.", true);
+      } catch (e) { toast(e.message, true); }
+      finally { $("pick-folder").disabled = false; }
+    };
+    $("add-path").onclick = async () => {
+      const val = $("manual-path").value.trim();
+      if (!val) return;
+      try {
+        const d = await api("/api/admin/inspect-path", { method: "POST", json: { path: val } });
+        addStaged(d.items);
+        $("manual-path").value = "";
+      } catch (e) { toast(e.message, true); }
+    };
+    $("clear-staged").onclick = () => { stagedFiles = []; renderStaged(); };
+
+    $("create-share").onclick = async () => {
+      if (!stagedFiles.length) return toast("Pick at least one file first!", true);
+      try {
+        const res = await api("/api/admin/shares", {
+          method: "POST",
+          json: {
+            paths: stagedFiles.map((x) => ({ fullPath: x.fullPath, name: x.name })),
+            label: $("sh-label").value.trim(),
+            note: $("sh-note").value.trim(),
+            maxDownloads: Number($("sh-limit").value),
+            expiryHours: Number($("sh-expiry").value),
+          },
+        });
+        stagedFiles = []; $("sh-label").value = ""; $("sh-note").value = ""; renderStaged();
+        const link = `${getPublicBase()}/d/${res.share.token}`;
+        copy(link, "Share link created & copied!");
+        refresh();
+      } catch (e) { toast(e.message, true); }
+    };
+
+    async function openExplorer(body) {
+      try { await api("/api/admin/open-folder", { method: "POST", json: body }); dropSound(1.2); toast("Opened in Windows Explorer!"); }
+      catch (e) { toast(e.message, true); }
+    }
+
+    async function openPreviewUrl(title, prevUrl, dlUrl, previewKind, extLabel, onReveal) {
+      curPreview = onReveal;
+      $("m-title").textContent = title;
+      $("m-dl").href = dlUrl;
+      const body = $("m-body"); body.textContent = "Loading...";
+      $("modal").classList.remove("hidden"); dropSound(1.1);
+      if (previewKind === "image") { body.textContent = ""; const img = document.createElement("img"); img.src = prevUrl; body.appendChild(img); }
+      else if (previewKind === "video") { body.textContent = ""; const v = document.createElement("video"); v.controls = true; v.src = prevUrl; body.appendChild(v); }
+      else if (previewKind === "audio") { body.textContent = ""; const a = document.createElement("audio"); a.controls = true; a.src = prevUrl; body.appendChild(a); }
+      else if (previewKind === "pdf") { body.textContent = ""; const ifr = document.createElement("iframe"); ifr.src = prevUrl; body.appendChild(ifr); }
+      else if (previewKind === "text") {
+        const res = await fetch(prevUrl, { cache: "no-store" }); const txt = await res.text();
+        body.textContent = ""; const pre = document.createElement("pre"); pre.textContent = txt; body.appendChild(pre);
+      } else body.textContent = `No inline preview for ${extLabel}. Click Download or Show File.`;
+    }
+
+    function closeModal() {
+      $("m-body").querySelectorAll("video,audio").forEach((m) => { try { m.pause(); m.removeAttribute("src"); } catch {} });
+      $("m-body").textContent = ""; $("modal").classList.add("hidden"); curPreview = null;
+    }
+
+    async function refresh() {
+      try {
+        const q = encodeURIComponent($("search").value.trim());
+        const d = await api(`/api/admin/data?q=${q}`);
+        $("adm-url").textContent = d.adminUrl;
+        $("tun-st").textContent = d.tunnelStatus;
+        if (!urlDirty && document.activeElement !== $("pub-url")) $("pub-url").value = d.publicUrl || "";
+        if (!dirDirty && document.activeElement !== $("save-dir")) $("save-dir").value = d.storage.saveDir || "";
+
+        const b = $("drive-badge");
+        b.className = "pill " + (d.storage.ready ? "ok" : "err");
+        b.textContent = d.storage.ready ? `Drive Online (${fmtB(d.storage.freeBytes)} free)` : "Drive Offline";
+
+        // ---------- Render Shared (Sent) Links ----------
+        const sl = $("shares-list"); sl.textContent = "";
+        if (!d.shares.length) sl.textContent = "No shared links yet. Pick files above and click 'Create & Copy Share Link'!";
+        for (const s of d.shares) {
+          const c = document.createElement("div"); c.className = "tcard";
+          const head = document.createElement("div"); head.className = "top";
+          const left = document.createElement("div");
+          const code = document.createElement("span"); code.className = "tx-code";
+          code.textContent = `#${String(s.shareNo).padStart(4,"0")} · ${s.shareId}`;
+          const st = document.createElement("span");
+          st.className = "pill " + (s.locked ? "warn" : s.status === "active" ? "ok" : s.status === "used" ? "info" : "err");
+          st.style.marginLeft = "8px";
+          st.textContent = s.locked ? `Sending (${s.activeStreams}) · Locked` : s.status === "active" ? "Active · Ready" : s.status === "used" ? "Downloaded · Expired" : "Closed";
+          left.append(code, st);
+
+          const right = document.createElement("div"); right.className = "row"; right.style.gap = "6px";
+          if (s.status === "active") {
+            const cb = document.createElement("button"); cb.className = "green sm"; cb.textContent = "📋 Copy Link";
+            cb.onclick = () => copy(`${getPublicBase()}/d/${s.token}`, "Download link copied!");
+            right.appendChild(cb);
+          }
+          if (s.locked) {
+            const lb = document.createElement("button"); lb.className = "sec sm"; lb.disabled = true; lb.textContent = "🔒 Locked while sending";
+            right.appendChild(lb);
+          } else if (s.status === "active") {
+            const cl = document.createElement("button"); cl.className = "red sm"; cl.textContent = "Close Link";
+            cl.onclick = async () => { try { await api(`/api/admin/shares/${s.token}/close`, { method: "POST" }); refresh(); } catch (e) { toast(e.message, true); } };
+            right.appendChild(cl);
+          }
+          if (!s.locked) {
+            const rb = document.createElement("button"); rb.className = "sec sm"; rb.textContent = "Remove";
+            rb.onclick = async () => { try { await api(`/api/admin/shares/${s.token}`, { method: "DELETE" }); refresh(); } catch (e) { toast(e.message, true); } };
+            right.appendChild(rb);
+          }
+          head.append(left, right); c.appendChild(head);
+
+          const chips = document.createElement("div"); chips.className = "chips";
+          const limTxt = s.maxDownloads > 0 ? `Max ${s.maxDownloads} dl` : "Unlimited dl";
+          const list = [
+            s.label ? `📌 ${s.label}` : "📌 Untitled share",
+            `💾 ${fmtB(s.totalBytes)}`,
+            `📊 ${limTxt}`,
+            `📤 ${fmtB(s.bytesServedTotal)} served`,
+          ];
+          if (s.expiresAt) list.push(`⏳ Exp: ${new Date(s.expiresAt).toLocaleString()}`);
+          if (s.lastRecipient) list.push(`👤 Last: ${s.lastRecipient.ip} (${s.lastRecipient.flag} ${s.lastRecipient.location}, ${s.lastRecipient.device})`);
+          if (s.note) list.push(`💬 ${s.note}`);
+          list.forEach((t) => { const sp = document.createElement("span"); sp.className = "chip"; sp.textContent = t; chips.appendChild(sp); });
+          c.appendChild(chips);
+
+          for (const it of s.items || []) {
+            const fr = document.createElement("div"); fr.className = "frow";
+            const info = document.createElement("div");
+            info.textContent = `${it.name} (${fmtB(it.size)}) · ${it.downloadsDone} dl${it.available ? "" : " · MISSING ON DISK"}`;
+            const fa = document.createElement("div"); fa.className = "row"; fa.style.gap = "6px";
+            if (it.available) {
+              const pv = document.createElement("button"); pv.className = "sm sec"; pv.textContent = "👁 Preview";
+              pv.onclick = () => openPreviewUrl(
+                it.name, `/api/admin/share-preview/${s.token}/${it.index}`, `/api/admin/share-download/${s.token}/${it.index}`,
+                it.previewKind, it.extLabel, () => api(`/api/admin/shares/${s.token}/open/${it.index}`, { method: "POST" }).then(() => toast("Opened in Explorer!")).catch((e) => toast(e.message, true))
+              );
+              const sf = document.createElement("button"); sf.className = "mint sm"; sf.textContent = "Show File";
+              sf.onclick = () => api(`/api/admin/shares/${s.token}/open/${it.index}`, { method: "POST" }).then(() => toast("Opened in Explorer!")).catch((e) => toast(e.message, true));
+              fa.append(pv, sf);
+            }
+            fr.append(info, fa); c.appendChild(fr);
+          }
+          sl.appendChild(c);
+        }
+
+        // ---------- Render Receive Links ----------
+        const lg = $("links-grid"); lg.textContent = "";
+        if (!d.links.length) lg.textContent = "No upload links yet.";
+        for (const l of d.links) {
+          const c = document.createElement("div"); c.className = "lcard";
+          const top = document.createElement("div"); top.className = "top";
+          const nm = document.createElement("strong"); nm.textContent = l.label || "Untitled Link";
+          const st = document.createElement("span");
+          st.className = "pill " + (l.status === "active" ? "ok" : l.locked ? "warn" : l.status === "used" ? "info" : "err");
+          st.textContent = l.status === "active" ? "Active" : l.locked ? "Saving · Locked" : l.status === "used" ? "Received · Expired" : "Closed";
+          top.append(nm, st); c.appendChild(top);
+          if (l.status === "uploading") {
+            const p = document.createElement("div"); p.className = "muted"; p.textContent = `${l.senderName}: ${fmtB(l.receivedBytes)} / ${fmtB(l.totalBytes)}`; c.appendChild(p);
+          } else if (l.txId) {
+            const p = document.createElement("div"); p.className = "muted mono"; p.textContent = l.txId; c.appendChild(p);
+          }
+          const acts = document.createElement("div"); acts.className = "row"; acts.style.gap = "6px";
+          if (l.status === "active") {
+            const cb = document.createElement("button"); cb.className = "sm"; cb.textContent = "📋 Copy Link";
+            cb.onclick = () => copy(`${getPublicBase()}/u/${l.token}`, "Upload link copied!");
+            acts.appendChild(cb);
+          }
+          if (l.locked) {
+            const lb = document.createElement("button"); lb.className = "sec sm"; lb.disabled = true; lb.textContent = "🔒 Locked";
+            acts.appendChild(lb);
+          } else if (l.status === "active" || l.status === "uploading") {
+            const cl = document.createElement("button"); cl.className = "red sm"; cl.textContent = "Close";
+            cl.onclick = async () => { try { await api(`/api/admin/links/${l.token}/close`, { method: "POST" }); refresh(); } catch (e) { toast(e.message, true); } };
+            acts.appendChild(cl);
+          }
+          if (!l.locked) {
+            const rb = document.createElement("button"); rb.className = "sec sm"; rb.textContent = "Remove";
+            rb.onclick = async () => { await api(`/api/admin/links/${l.token}`, { method: "DELETE" }); refresh(); };
+            acts.appendChild(rb);
+          }
+          c.appendChild(acts); lg.appendChild(c);
+        }
+
+        // ---------- Render Received Transfers ----------
+        const tl = $("tx-list"); tl.textContent = "";
+        if (!d.transfers.length) tl.textContent = "No matching received files yet.";
+        for (const tr of d.transfers) {
+          const c = document.createElement("div"); c.className = "tcard";
+          const head = document.createElement("div"); head.className = "top";
+          const left = document.createElement("div");
+          const code = document.createElement("span"); code.className = "tx-code"; code.textContent = `#${String(tr.transferNo).padStart(4,"0")} · ${tr.txId}`;
+          const sp = document.createElement("span"); sp.className = "pill " + (tr.status === "completed" ? "ok" : "warn"); sp.style.marginLeft = "8px"; sp.textContent = tr.status === "completed" ? "Saved ✓" : "Saving...";
+          left.append(code, sp);
+
+          const right = document.createElement("div"); right.className = "row"; right.style.gap = "6px";
+          if (tr.status === "completed") {
+            const resend = document.createElement("button"); resend.className = "green sm"; resend.textContent = "📤 Send These";
+            resend.onclick = async () => {
+              try {
+                const res = await api("/api/admin/shares/from-transfer", { method: "POST", json: { txId: tr.txId } });
+                addStaged(res.items); $("sh-label").value = res.suggestedLabel || ""; switchTab("send");
+              } catch (e) { toast(e.message, true); }
+            };
+            right.appendChild(resend);
+          }
+          const ob = document.createElement("button"); ob.className = "mint sm"; ob.textContent = "📂 Open Folder"; ob.onclick = () => openExplorer({ txId: tr.txId });
+          const cp = document.createElement("button"); cp.className = "sec sm"; cp.textContent = "Copy ID"; cp.onclick = () => copy(tr.txId, "TXN ID copied!");
+          right.append(ob, cp);
+          if (tr.status !== "uploading") {
+            const db = document.createElement("button"); db.className = "red sm"; db.textContent = "Delete";
+            db.onclick = async () => {
+              if (!confirm(`Delete ${tr.txId} and its folder from disk?`)) return;
+              await api(`/api/admin/transfers/${tr.txId}?deleteFiles=1`, { method: "DELETE" }); refresh();
+            };
+            right.appendChild(db);
+          }
+          head.append(left, right); c.appendChild(head);
+
+          const chips = document.createElement("div"); chips.className = "chips";
+          [`👤 ${tr.senderName}`, `🕒 ${new Date(tr.completedAt || tr.startedAt).toLocaleString()}`, `🌐 ${tr.ip}`, `${tr.flag} ${tr.location}`, `📱 ${tr.device}`, `🏷 ${(tr.fileTypes || []).join(", ")}`, `💾 ${fmtB(tr.totalBytes)}`]
+            .concat(tr.senderNote ? [`💬 ${tr.senderNote}`] : [])
+            .forEach((t) => { const s = document.createElement("span"); s.className = "chip"; s.textContent = t; chips.appendChild(s); });
+          c.appendChild(chips);
+
+          for (const f of tr.files || []) {
+            const fr = document.createElement("div"); fr.className = "frow";
+            const info = document.createElement("div");
+            info.textContent = `${f.fileNo ? `[File #${String(f.fileNo).padStart(4,"0")}] ` : ""}${f.storedName || f.originalName} (${fmtB(f.size)})`;
+            const fa = document.createElement("div"); fa.className = "row"; fa.style.gap = "6px";
+            if (f.status === "saved") {
+              const rs = document.createElement("button"); rs.className = "green sm"; rs.textContent = "📤 Send";
+              rs.onclick = async () => {
+                try {
+                  const res = await api("/api/admin/shares/from-transfer", { method: "POST", json: { txId: tr.txId, fileIdx: f.index } });
+                  addStaged(res.items); $("sh-label").value = f.storedName || f.originalName; switchTab("send");
+                } catch (e) { toast(e.message, true); }
+              };
+              const pv = document.createElement("button"); pv.className = "sm"; pv.textContent = "👁 Preview";
+              pv.onclick = () => openPreviewUrl(
+                f.storedName || f.originalName, `/api/admin/preview/${tr.txId}/${f.index}`, `/api/admin/download/${tr.txId}/${f.index}`,
+                f.previewKind, f.extLabel, () => openExplorer({ txId: tr.txId, fileIdx: f.index })
+              );
+              const sf = document.createElement("button"); sf.className = "mint sm"; sf.textContent = "Show"; sf.onclick = () => openExplorer({ txId: tr.txId, fileIdx: f.index });
+              const dl = document.createElement("a"); dl.className = "btn sec sm"; dl.textContent = "⬇ Download"; dl.href = `/api/admin/download/${tr.txId}/${f.index}`;
+              fa.append(rs, pv, sf, dl);
+            }
+            fr.append(info, fa); c.appendChild(fr);
+          }
+          tl.appendChild(c);
+        }
+      } catch {}
+    }
+
+    $("pub-url").oninput = () => urlDirty = true;
+    $("save-url").onclick = async () => {
+      try { await api("/api/admin/settings", { method: "POST", json: { publicUrl: $("pub-url").value.trim() } }); urlDirty = false; toast("Public URL saved!"); refresh(); }
+      catch (e) { toast(e.message, true); }
+    };
+    $("save-dir").oninput = () => dirDirty = true;
+    $("save-dir-btn").onclick = async () => {
+      try { await api("/api/admin/settings", { method: "POST", json: { saveDir: $("save-dir").value.trim() } }); dirDirty = false; toast("Save folder updated!"); refresh(); }
+      catch (e) { toast(e.message, true); }
+    };
+    $("create-form").onsubmit = async (e) => {
+      e.preventDefault();
+      const res = await api("/api/admin/links", { method: "POST", json: { label: $("label").value.trim() } });
+      $("label").value = "";
+      copy(`${getPublicBase()}/u/${res.link.token}`, "Upload link created & copied!");
+      refresh();
+    };
+    $("open-drive").onclick = () => openExplorer({ root: true });
+    $("refresh").onclick = () => { dropSound(1.25); refresh(); };
+    let stT; $("search").oninput = () => { clearTimeout(stT); stT = setTimeout(refresh, 200); };
+    $("clr-search").onclick = () => { $("search").value = ""; refresh(); };
+    $("m-close").onclick = closeModal;
+    $("m-open").onclick = () => { if (curPreview) curPreview(); };
+    $("modal").onclick = (e) => { if (e.target === $("modal")) closeModal(); };
+    document.onkeydown = (e) => { if (e.key === "Escape") closeModal(); };
+
+    refresh();
+    setInterval(() => { if (!document.hidden && $("modal").classList.contains("hidden")) refresh(); }, 3500);
+  </script>
+</body>
+</html>

@@ -1,0 +1,97 @@
+{
+  "saveDir": "E:\\Received Files",
+  "publicUrl": "https://institutional-listed-vpn-scanner.trycloudflare.com",
+  "nextTransferNo": 2,
+  "nextFileNo": 2,
+  "nextShareNo": 4,
+  "links": {
+    "e8d49554098a8ce4e9ad7eb4": {
+      "token": "e8d49554098a8ce4e9ad7eb4",
+      "label": "",
+      "status": "used",
+      "createdAt": "2026-12-18T23:00:48.162Z",
+      "lastActiveAt": 1797634862900,
+      "senderName": "Anonymous",
+      "txId": "TXN-20261219-UCHNKP",
+      "usedAt": "2026-12-18T23:01:02.929Z"
+    }
+  },
+  "transfers": {
+    "TXN-20261219-UCHNKP": {
+      "txId": "TXN-20261219-UCHNKP",
+      "transferNo": 1,
+      "token": "e8d49554098a8ce4e9ad7eb4",
+      "linkLabel": "",
+      "senderName": "Anonymous",
+      "senderNote": "",
+      "ip": "103.183.69.121",
+      "country": "Bangladesh",
+      "flag": "🇧🇩",
+      "location": "Bangladesh",
+      "device": "Windows",
+      "dateFolder": "2026-12-19",
+      "folderRelPath": "2026-12-19/TXN-20261219-UCHNKP_Anonymous_05-01-02",
+      "startedAt": "2026-12-18T23:01:02.740Z",
+      "completedAt": "2026-12-18T23:01:02.929Z",
+      "status": "completed",
+      "totalBytes": 356107,
+      "receivedBytes": 356107,
+      "fileTypes": [
+        "PDF"
+      ],
+      "files": [
+        {
+          "index": 0,
+          "fileNo": 1,
+          "originalName": "certificate-c-dsa-66d2d5b500dd6c2835085f47_2.pdf",
+          "safeName": "certificate-c-dsa-66d2d5b500dd6c2835085f47_2.pdf",
+          "storedName": "certificate-c-dsa-66d2d5b500dd6c2835085f47_2.pdf",
+          "relPath": "2026-12-19/TXN-20261219-UCHNKP_Anonymous_05-01-02/certificate-c-dsa-66d2d5b500dd6c2835085f47_2.pdf",
+          "size": 356107,
+          "receivedBytes": 356107,
+          "extLabel": "PDF",
+          "previewKind": "pdf",
+          "status": "saved"
+        }
+      ]
+    }
+  },
+  "shares": {
+    "bd172a3d1f351364887d31fd": {
+      "token": "bd172a3d1f351364887d31fd",
+      "shareId": "SHD-20261219-XHJ7A2",
+      "shareNo": 3,
+      "label": "",
+      "note": "",
+      "status": "active",
+      "maxDownloads": 1,
+      "expiresAt": "2026-12-18T23:59:53.672Z",
+      "createdAt": "2026-12-18T22:59:53.672Z",
+      "usedAt": null,
+      "lastActiveAt": 1797634840242,
+      "bytesServedTotal": 114819072,
+      "lastRecipient": {
+        "ip": "103.183.69.123",
+        "country": "Bangladesh",
+        "flag": "🇧🇩",
+        "location": "Bangladesh",
+        "device": "Windows",
+        "at": "2026-12-18T23:00:28.217Z"
+      },
+      "downloadsLog": [],
+      "items": [
+        {
+          "index": 0,
+          "fullPath": "C:\\Users\\Subhasish Dutta\\Downloads\\Video\\123654\\CINEFREAK.TOP - O.M Operation Mole (2026) WEB-DL [Hindi-Tamil] HQ 1080p ESub.mkv",
+          "name": "CINEFREAK.TOP - O.M Operation Mole (2026) WEB-DL [Hindi-Tamil] HQ 1080p ESub.mkv",
+          "size": 9361238071,
+          "extLabel": "MKV",
+          "previewKind": "none",
+          "mime": "application/octet-stream",
+          "downloadsDone": 0,
+          "coveredRanges": []
+        }
+      ]
+    }
+  }
+}
